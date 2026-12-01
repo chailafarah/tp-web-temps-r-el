@@ -1,9 +1,14 @@
 import express from "express";
-import { getOrders, getProducts, getUsers, initDb } from "./db.js";
+import { getOrders, getProducts, getUsers, initDb, saveOrders, saveProducts } from "./db.js";
+import type { Order } from "./types.js";
 
 const app = express();
 app.use(express.json());
 app.use(express.static("public"));
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
 
 app.get("/users", async (_req, res) => {
   res.status(200).json(await getUsers());
@@ -25,6 +30,47 @@ app.get("/orders/:id", async (req, res) => {
     return;
   }
   res.status(200).json(order);
+});
+
+app.post("/orders", async (req, res) => {
+  const { userId, productId, quantity }: Record<string, unknown> = req.body ?? {};
+  if (!isPositiveInt(userId) || !isPositiveInt(productId) || !isPositiveInt(quantity)) {
+    res.status(400).json({ error: "userId, productId et quantity doivent être des entiers positifs" });
+    return;
+  }
+
+  const users = await getUsers();
+  const products = await getProducts();
+  const orders = await getOrders();
+
+  if (!users.some((u) => u.id === userId)) {
+    res.status(404).json({ error: "Client introuvable" });
+    return;
+  }
+  const product = products.find((p) => p.id === productId);
+  if (!product) {
+    res.status(404).json({ error: "Produit introuvable" });
+    return;
+  }
+  if (product.stock < quantity) {
+    res.status(409).json({ error: "Stock insuffisant" });
+    return;
+  }
+
+  const order: Order = {
+    id: orders.length + 1,
+    userId,
+    productId,
+    quantity,
+    status: "preparing",
+    createdAt: new Date().toISOString(),
+  };
+  product.stock -= quantity;
+  orders.push(order);
+  await saveProducts(products);
+  await saveOrders(orders);
+
+  res.status(201).json(order);
 });
 
 await initDb();

@@ -30,3 +30,11 @@ export async function getProducts(): Promise<Product[]> {
 export async function getOrders(): Promise<Order[]> {
   return db.getObject<Order[]>("/orders");
 }
+
+export async function saveProducts(products: Product[]) {
+  await db.push("/products", products);
+}
+
+export async function saveOrders(orders: Order[]) {
+  await db.push("/orders", orders);
+}
