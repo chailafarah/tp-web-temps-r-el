@@ -3,6 +3,7 @@ import { getEvents, saveEvent } from "./db.js";
 import type { Order, StoredEvent } from "./types.js";
 
 const RETRY_DELAY = 5_000;
+const PING_DELAY = 15_000;
 
 const clients = new Map<Response, Order["id"] | null>();
 let history: StoredEvent[] = [];
@@ -78,3 +79,7 @@ export async function broadcast(event: string, data: unknown, orderId: Order["id
   }
   await saveEvent(stored);
 }
+
+setInterval(() => {
+  for (const res of clients.keys()) res.write(": ping\n\n");
+}, PING_DELAY);
