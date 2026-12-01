@@ -22,6 +22,11 @@ function render(e) {
   const li = document.createElement("li");
   li.textContent = `${new Date().toLocaleTimeString()} : ${label}`;
   historyEl.appendChild(li);
+
+  if (order.status === "delivered" || order.status === "cancelled") {
+    source.close();
+    messageEl.textContent = "Suivi terminé";
+  }
 }
 
 const source = new EventSource(`/orders/${encodeURIComponent(id)}/events`);

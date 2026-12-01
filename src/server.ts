@@ -10,7 +10,7 @@ import {
   saveProducts,
   saveShippedAt,
 } from "./db.js";
-import { broadcast, loadEvents, subscribeAll, subscribeOrder } from "./sse.js";
+import { broadcast, endOrderStreams, loadEvents, subscribeAll, subscribeOrder } from "./sse.js";
 import type { Order, Status } from "./types.js";
 
 const app = express();
@@ -35,6 +35,7 @@ async function deliver(id: Order["id"]) {
   order.status = "delivered";
   await saveOrders(orders);
   await broadcast("order-status", order, order.id);
+  endOrderStreams(order);
 }
 
 function scheduleDelivery(id: Order["id"], delay: number) {
@@ -157,6 +158,7 @@ app.patch("/orders/:id/status", async (req, res) => {
   }
   await saveOrders(orders);
   await broadcast("order-status", order, order.id);
+  endOrderStreams(order);
 
   res.status(200).json(order);
 });
@@ -186,6 +188,7 @@ app.post("/orders/:id/cancel", async (req, res) => {
   await saveOrders(orders);
   await saveProducts(products);
   await broadcast("order-cancelled", order, order.id);
+  endOrderStreams(order);
   await broadcast("stock-updated", product);
 
   res.status(200).json(order);

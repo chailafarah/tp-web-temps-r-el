@@ -35,16 +35,34 @@ export function subscribeAll(res: Response) {
   subscribe(res, null);
 }
 
-export function subscribeOrder(res: Response, order: Order, lastEventId: string | undefined) {
-  subscribe(res, order.id);
+function isFinished(order: Order) {
+  return order.status === "delivered" || order.status === "cancelled";
+}
 
+export function subscribeOrder(res: Response, order: Order, lastEventId: string | undefined) {
   const lastId = lastEventId ? Number(lastEventId) : NaN;
-  if (!(lastId <= eventId)) {
-    res.write(format(eventId, "order-state", JSON.stringify(order)));
+  const reconnecting = lastId <= eventId;
+  const missed = history.filter((e) => e.orderId === order.id && e.id > lastId);
+
+  if (isFinished(order) && reconnecting && missed.length === 0) {
+    res.status(204).end();
     return;
   }
-  const missed = history.filter((e) => e.orderId === order.id && e.id > lastId);
-  for (const e of missed) res.write(format(e.id, e.event, e.data));
+
+  subscribe(res, order.id);
+  if (reconnecting) {
+    for (const e of missed) res.write(format(e.id, e.event, e.data));
+  } else {
+    res.write(format(eventId, "order-state", JSON.stringify(order)));
+  }
+  if (isFinished(order)) res.end();
+}
+
+export function endOrderStreams(order: Order) {
+  if (!isFinished(order)) return;
+  for (const [res, filter] of clients) {
+    if (filter === order.id) res.end();
+  }
 }
 
 export async function broadcast(event: string, data: unknown, orderId: Order["id"] | null = null) {
