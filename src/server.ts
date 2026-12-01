@@ -1,4 +1,5 @@
 import express from "express";
+import type { NextFunction, Request, Response } from "express";
 import {
   getOrders,
   getProducts,
@@ -167,6 +168,23 @@ app.post("/orders/:id/cancel", async (req, res) => {
   await saveProducts(products);
 
   res.status(200).json(order);
+});
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "Route introuvable" });
+});
+
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+  if (err instanceof SyntaxError) {
+    res.status(400).json({ error: "JSON invalide" });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ error: "Erreur serveur" });
 });
 
 await initDb();
