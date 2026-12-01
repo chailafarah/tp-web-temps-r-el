@@ -10,7 +10,7 @@ import {
   saveProducts,
   saveShippedAt,
 } from "./db.js";
-import { broadcast, subscribe } from "./sse.js";
+import { broadcast, subscribeAll, subscribeOrder } from "./sse.js";
 import type { Order, Status } from "./types.js";
 
 const app = express();
@@ -34,7 +34,7 @@ async function deliver(id: Order["id"]) {
   if (!order || order.status !== "shipped") return;
   order.status = "delivered";
   await saveOrders(orders);
-  broadcast("order-status", order);
+  broadcast("order-status", order, order.id);
 }
 
 function scheduleDelivery(id: Order["id"], delay: number) {
@@ -61,7 +61,7 @@ app.get("/products", async (_req, res) => {
 });
 
 app.get("/events", (_req, res) => {
-  subscribe(res);
+  subscribeAll(res);
 });
 
 app.get("/orders", async (_req, res) => {
@@ -76,6 +76,16 @@ app.get("/orders/:id", async (req, res) => {
     return;
   }
   res.status(200).json(order);
+});
+
+app.get("/orders/:id/events", async (req, res) => {
+  const id = Number(req.params.id);
+  const order = (await getOrders()).find((o) => o.id === id);
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  subscribeOrder(res, order);
 });
 
 app.post("/orders", async (req, res) => {
@@ -115,7 +125,7 @@ app.post("/orders", async (req, res) => {
   orders.push(order);
   await saveProducts(products);
   await saveOrders(orders);
-  broadcast("order-created", order);
+  broadcast("order-created", order, order.id);
   broadcast("stock-updated", product);
 
   res.status(201).json(order);
@@ -146,7 +156,7 @@ app.patch("/orders/:id/status", async (req, res) => {
     scheduleDelivery(id, DELIVERY_DELAY);
   }
   await saveOrders(orders);
-  broadcast("order-status", order);
+  broadcast("order-status", order, order.id);
 
   res.status(200).json(order);
 });
@@ -175,7 +185,7 @@ app.post("/orders/:id/cancel", async (req, res) => {
   product.stock += order.quantity;
   await saveOrders(orders);
   await saveProducts(products);
-  broadcast("order-cancelled", order);
+  broadcast("order-cancelled", order, order.id);
   broadcast("stock-updated", product);
 
   res.status(200).json(order);
