@@ -11,6 +11,12 @@ export function subscribe(res: Response) {
   });
   res.flushHeaders();
   clients.add(res);
+  console.log(`Abonnés : ${clients.size}`);
+
+  res.on("close", () => {
+    clients.delete(res);
+    console.log(`Abonnés : ${clients.size}`);
+  });
 }
 
 export function broadcast(event: string, data: unknown) {
