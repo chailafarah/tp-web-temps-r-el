@@ -1,7 +1,28 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><title>Suivi de commandes</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Boutique</title>
+</head>
 <body>
-  <h1>Suivi de commandes</h1>
+  <h1>Boutique</h1>
+
+  <h2>Produits</h2>
+  <ul id="products"></ul>
+
+  <h2>Commander</h2>
+  <form id="form">
+    <label>Client <select name="userId"></select></label>
+    <label>Produit <select name="productId"></select></label>
+    <label>Quantité <input name="quantity" type="number" min="1" value="1" required></label>
+    <button>Commander</button>
+  </form>
+  <p id="error"></p>
+
+  <h2>Commandes</h2>
+  <ul id="orders"></ul>
+
+  <script src="index.js"></script>
 </body>
 </html>
