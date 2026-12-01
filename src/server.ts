@@ -1,5 +1,14 @@
 import express from "express";
-import { getOrders, getProducts, getUsers, initDb, saveOrders, saveProducts } from "./db.js";
+import {
+  getOrders,
+  getProducts,
+  getShippedAt,
+  getUsers,
+  initDb,
+  saveOrders,
+  saveProducts,
+  saveShippedAt,
+} from "./db.js";
 import type { Order, Status } from "./types.js";
 
 const app = express();
@@ -14,6 +23,31 @@ const nextStatus: Partial<Record<Status, Status>> = {
   preparing: "shipped",
   shipped: "delivered",
 };
+
+const DELIVERY_DELAY = 20_000;
+
+async function deliver(id: Order["id"]) {
+  const orders = await getOrders();
+  const order = orders.find((o) => o.id === id);
+  if (!order || order.status !== "shipped") return;
+  order.status = "delivered";
+  await saveOrders(orders);
+}
+
+function scheduleDelivery(id: Order["id"], delay: number) {
+  setTimeout(() => deliver(id).catch(console.error), delay);
+}
+
+async function resumeDeliveries() {
+  const orders = await getOrders();
+  const shippedAt = await getShippedAt();
+  for (const order of orders) {
+    if (order.status !== "shipped") continue;
+    const date = shippedAt[order.id];
+    const elapsed = date ? Date.now() - new Date(date).getTime() : 0;
+    scheduleDelivery(order.id, Math.max(0, DELIVERY_DELAY - elapsed));
+  }
+}
 
 app.get("/users", async (_req, res) => {
   res.status(200).json(await getUsers());
@@ -98,6 +132,10 @@ app.patch("/orders/:id/status", async (req, res) => {
   }
 
   order.status = status;
+  if (status === "shipped") {
+    await saveShippedAt(id);
+    scheduleDelivery(id, DELIVERY_DELAY);
+  }
   await saveOrders(orders);
 
   res.status(200).json(order);
@@ -132,6 +170,7 @@ app.post("/orders/:id/cancel", async (req, res) => {
 });
 
 await initDb();
+await resumeDeliveries();
 
 const PORT = Number(process.env.PORT) || 3000;
 app.listen(PORT, () => console.log(`http://localhost:${PORT}`));

@@ -38,3 +38,11 @@ export async function saveProducts(products: Product[]) {
 export async function saveOrders(orders: Order[]) {
   await db.push("/orders", orders);
 }
+
+export async function getShippedAt(): Promise<Record<string, string>> {
+  return db.getObjectDefault<Record<string, string>>("/shippedAt", {});
+}
+
+export async function saveShippedAt(orderId: Order["id"]) {
+  await db.push(`/shippedAt/${orderId}`, new Date().toISOString());
+}
