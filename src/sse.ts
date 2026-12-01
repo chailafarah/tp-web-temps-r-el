@@ -2,6 +2,8 @@ import type { Response } from "express";
 import { getEvents, saveEvent } from "./db.js";
 import type { Order, StoredEvent } from "./types.js";
 
+const RETRY_DELAY = 5_000;
+
 const clients = new Map<Response, Order["id"] | null>();
 let history: StoredEvent[] = [];
 let eventId = 0;
@@ -22,6 +24,7 @@ function subscribe(res: Response, orderId: Order["id"] | null) {
     Connection: "keep-alive",
   });
   res.flushHeaders();
+  res.write(`retry: ${RETRY_DELAY}\n\n`);
   clients.set(res, orderId);
   console.log(`Abonnés : ${clients.size}`);
 
