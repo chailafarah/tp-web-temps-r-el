@@ -1,6 +1,6 @@
 import express from "express";
 import { getOrders, getProducts, getUsers, initDb, saveOrders, saveProducts } from "./db.js";
-import type { Order } from "./types.js";
+import type { Order, Status } from "./types.js";
 
 const app = express();
 app.use(express.json());
@@ -9,6 +9,11 @@ app.use(express.static("public"));
 function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
+
+const nextStatus: Partial<Record<Status, Status>> = {
+  preparing: "shipped",
+  shipped: "delivered",
+};
 
 app.get("/users", async (_req, res) => {
   res.status(200).json(await getUsers());
@@ -71,6 +76,31 @@ app.post("/orders", async (req, res) => {
   await saveOrders(orders);
 
   res.status(201).json(order);
+});
+
+app.patch("/orders/:id/status", async (req, res) => {
+  const id = Number(req.params.id);
+  const { status }: Record<string, unknown> = req.body ?? {};
+  const orders = await getOrders();
+
+  const order = orders.find((o) => o.id === id);
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  if (status !== "preparing" && status !== "shipped" && status !== "delivered") {
+    res.status(400).json({ error: "Statut invalide" });
+    return;
+  }
+  if (nextStatus[order.status] !== status) {
+    res.status(409).json({ error: `Passage de ${order.status} à ${status} impossible` });
+    return;
+  }
+
+  order.status = status;
+  await saveOrders(orders);
+
+  res.status(200).json(order);
 });
 
 await initDb();
