@@ -10,7 +10,7 @@ import {
   saveProducts,
   saveShippedAt,
 } from "./db.js";
-import { broadcast, subscribeAll, subscribeOrder } from "./sse.js";
+import { broadcast, loadEvents, subscribeAll, subscribeOrder } from "./sse.js";
 import type { Order, Status } from "./types.js";
 
 const app = express();
@@ -34,7 +34,7 @@ async function deliver(id: Order["id"]) {
   if (!order || order.status !== "shipped") return;
   order.status = "delivered";
   await saveOrders(orders);
-  broadcast("order-status", order, order.id);
+  await broadcast("order-status", order, order.id);
 }
 
 function scheduleDelivery(id: Order["id"], delay: number) {
@@ -85,7 +85,7 @@ app.get("/orders/:id/events", async (req, res) => {
     res.status(404).json({ error: "Commande introuvable" });
     return;
   }
-  subscribeOrder(res, order);
+  subscribeOrder(res, order, req.get("Last-Event-ID"));
 });
 
 app.post("/orders", async (req, res) => {
@@ -125,8 +125,8 @@ app.post("/orders", async (req, res) => {
   orders.push(order);
   await saveProducts(products);
   await saveOrders(orders);
-  broadcast("order-created", order, order.id);
-  broadcast("stock-updated", product);
+  await broadcast("order-created", order, order.id);
+  await broadcast("stock-updated", product);
 
   res.status(201).json(order);
 });
@@ -156,7 +156,7 @@ app.patch("/orders/:id/status", async (req, res) => {
     scheduleDelivery(id, DELIVERY_DELAY);
   }
   await saveOrders(orders);
-  broadcast("order-status", order, order.id);
+  await broadcast("order-status", order, order.id);
 
   res.status(200).json(order);
 });
@@ -185,8 +185,8 @@ app.post("/orders/:id/cancel", async (req, res) => {
   product.stock += order.quantity;
   await saveOrders(orders);
   await saveProducts(products);
-  broadcast("order-cancelled", order, order.id);
-  broadcast("stock-updated", product);
+  await broadcast("order-cancelled", order, order.id);
+  await broadcast("stock-updated", product);
 
   res.status(200).json(order);
 });
@@ -209,6 +209,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 });
 
 await initDb();
+await loadEvents();
 await resumeDeliveries();
 
 const PORT = Number(process.env.PORT) || 3000;

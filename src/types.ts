@@ -21,3 +21,10 @@ export type Order = {
   status: Status;
   createdAt: string;
 };
+
+export type StoredEvent = {
+  id: number;
+  event: string;
+  data: string;
+  orderId: Order["id"] | null;
+};

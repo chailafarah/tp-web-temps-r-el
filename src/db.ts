@@ -1,5 +1,5 @@
 import { JsonDB, Config } from "node-json-db";
-import type { Order, Product, User } from "./types.js";
+import type { Order, Product, StoredEvent, User } from "./types.js";
 
 const db = new JsonDB(new Config("data/db", true, true, "/"));
 
@@ -45,4 +45,12 @@ export async function getShippedAt(): Promise<Record<string, string>> {
 
 export async function saveShippedAt(orderId: Order["id"]) {
   await db.push(`/shippedAt/${orderId}`, new Date().toISOString());
+}
+
+export async function getEvents(): Promise<StoredEvent[]> {
+  return db.getObjectDefault<StoredEvent[]>("/events", []);
+}
+
+export async function saveEvent(event: StoredEvent) {
+  await db.push("/events[]", event);
 }
