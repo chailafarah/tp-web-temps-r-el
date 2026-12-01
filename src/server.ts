@@ -10,6 +10,7 @@ import {
   saveProducts,
   saveShippedAt,
 } from "./db.js";
+import { broadcast, subscribe } from "./sse.js";
 import type { Order, Status } from "./types.js";
 
 const app = express();
@@ -33,6 +34,7 @@ async function deliver(id: Order["id"]) {
   if (!order || order.status !== "shipped") return;
   order.status = "delivered";
   await saveOrders(orders);
+  broadcast("order-status", order);
 }
 
 function scheduleDelivery(id: Order["id"], delay: number) {
@@ -56,6 +58,10 @@ app.get("/users", async (_req, res) => {
 
 app.get("/products", async (_req, res) => {
   res.status(200).json(await getProducts());
+});
+
+app.get("/events", (_req, res) => {
+  subscribe(res);
 });
 
 app.get("/orders", async (_req, res) => {
@@ -109,6 +115,8 @@ app.post("/orders", async (req, res) => {
   orders.push(order);
   await saveProducts(products);
   await saveOrders(orders);
+  broadcast("order-created", order);
+  broadcast("stock-updated", product);
 
   res.status(201).json(order);
 });
@@ -138,6 +146,7 @@ app.patch("/orders/:id/status", async (req, res) => {
     scheduleDelivery(id, DELIVERY_DELAY);
   }
   await saveOrders(orders);
+  broadcast("order-status", order);
 
   res.status(200).json(order);
 });
@@ -166,6 +175,8 @@ app.post("/orders/:id/cancel", async (req, res) => {
   product.stock += order.quantity;
   await saveOrders(orders);
   await saveProducts(products);
+  broadcast("order-cancelled", order);
+  broadcast("stock-updated", product);
 
   res.status(200).json(order);
 });
