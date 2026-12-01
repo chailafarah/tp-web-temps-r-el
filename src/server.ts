@@ -103,6 +103,34 @@ app.patch("/orders/:id/status", async (req, res) => {
   res.status(200).json(order);
 });
 
+app.post("/orders/:id/cancel", async (req, res) => {
+  const id = Number(req.params.id);
+  const orders = await getOrders();
+  const products = await getProducts();
+
+  const order = orders.find((o) => o.id === id);
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  if (order.status !== "preparing") {
+    res.status(409).json({ error: `Commande ${order.status}, annulation impossible` });
+    return;
+  }
+  const product = products.find((p) => p.id === order.productId);
+  if (!product) {
+    res.status(404).json({ error: "Produit introuvable" });
+    return;
+  }
+
+  order.status = "cancelled";
+  product.stock += order.quantity;
+  await saveOrders(orders);
+  await saveProducts(products);
+
+  res.status(200).json(order);
+});
+
 await initDb();
 
 const PORT = Number(process.env.PORT) || 3000;
