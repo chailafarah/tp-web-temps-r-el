@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    init: true
+    ports:
+      - "3000:3000"
+    volumes:
+      - db-data:/app/data
+
+volumes:
+  db-data:
